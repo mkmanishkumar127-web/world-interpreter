@@ -1,0 +1,2022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>World Interpreter — 100% Free Real-Time Translator</title>
+  <style>
+    /* =========================================
+       1. DESIGN TOKENS & RESET
+       ========================================= */
+    :root {
+      --bg-app: #0b1120;
+      --bg-surface: #131c31;
+      --bg-surface-2: #1c2842;
+      --bg-input: #0f172a;
+      --border: #263554;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent-a: #3b82f6;
+      --accent-a-hover: #2563eb;
+      --accent-b: #10b981;
+      --accent-b-hover: #059669;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      --transition: 0.22s ease;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      overflow: hidden;
+    }
+
+    button, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      transition: transform 0.12s ease, background-color var(--transition), opacity var(--transition);
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    /* =========================================
+       2. APP SHELL & TOP HEADER
+       ========================================= */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 900px;
+      margin: 0 auto;
+      background: var(--bg-app);
+      position: relative;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      z-index: 20;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent-a), var(--accent-b));
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.7);
+    }
+
+    .mode-switch {
+      display: flex;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .mode-btn {
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .mode-btn.active {
+      background: var(--bg-surface-2);
+      color: var(--text-main);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-size: 1rem;
+    }
+
+    .icon-btn:hover {
+      color: var(--text-main);
+      background: var(--bg-surface-2);
+    }
+
+    .icon-btn.active {
+      color: var(--accent-b);
+      border-color: rgba(16, 185, 129, 0.5);
+      background: rgba(16, 185, 129, 0.12);
+    }
+
+    /* =========================================
+       3. SPLIT-SCREEN CONVERSATION MODE
+       ========================================= */
+    .mode-view {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .mode-view.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .split-container {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      padding: 10px;
+      gap: 10px;
+    }
+
+    .pane {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 12px;
+      position: relative;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+    }
+
+    .pane.person-a {
+      border-top: 3px solid var(--accent-a);
+    }
+
+    .pane.person-b {
+      border-bottom: 3px solid var(--accent-b);
+    }
+
+    .pane.rotated {
+      transform: rotate(180deg);
+    }
+
+    .pane-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+
+    .lang-select {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      border-radius: var(--radius-md);
+      padding: 8px 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      max-width: 68%;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .lang-select:focus {
+      border-color: var(--accent-a);
+    }
+
+    .status-badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-input);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .status-badge.listening {
+      color: #fff;
+      background: var(--danger);
+      border-color: var(--danger);
+      animation: fadePulse 1.2s infinite;
+    }
+
+    .status-badge.translating {
+      color: #fff;
+      background: var(--warning);
+      border-color: var(--warning);
+    }
+
+    .detected-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      background: rgba(16, 185, 129, 0.14);
+      color: var(--accent-b);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      white-space: nowrap;
+    }
+
+    .pane-output {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 6px 4px;
+      gap: 6px;
+    }
+
+    .translated-text {
+      font-size: clamp(1.15rem, 4.2vw, 1.65rem);
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--text-main);
+      word-break: break-word;
+    }
+
+    .original-subtext {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      line-height: 1.35;
+      word-break: break-word;
+    }
+
+    .placeholder-text {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      opacity: 0.75;
+      text-align: center;
+    }
+
+    .pane-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+      flex-shrink: 0;
+    }
+
+    .mini-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .mic-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: var(--radius-pill);
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: #fff;
+      min-width: 132px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+    }
+
+    .mic-btn.a {
+      background: var(--accent-a);
+    }
+    .mic-btn.a:hover {
+      background: var(--accent-a-hover);
+    }
+
+    .mic-btn.b {
+      background: var(--accent-b);
+    }
+    .mic-btn.b:hover {
+      background: var(--accent-b-hover);
+    }
+
+    .mic-btn.listening {
+      background: var(--danger);
+      animation: micPulse 1.35s infinite;
+    }
+
+    .split-divider {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .divider-chip {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      font-size: 0.78rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .divider-chip.active {
+      color: var(--text-main);
+      border-color: var(--accent-a);
+      background: rgba(59, 130, 246, 0.16);
+    }
+
+    /* =========================================
+       4. SINGLE TRANSLATOR MODE
+       ========================================= */
+    .single-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .lang-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 8px;
+    }
+
+    .lang-bar .lang-select {
+      flex: 1;
+      max-width: none;
+    }
+
+    .swap-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .text-input {
+      width: 100%;
+      min-height: 115px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      font-size: 1.05rem;
+      line-height: 1.45;
+      resize: vertical;
+      outline: none;
+    }
+
+    .text-input:focus {
+      border-color: var(--accent-a);
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .primary-btn {
+      background: var(--accent-a);
+      color: #fff;
+      font-weight: 700;
+      padding: 11px 22px;
+      border-radius: var(--radius-pill);
+      font-size: 0.92rem;
+    }
+
+    .primary-btn:hover {
+      background: var(--accent-a-hover);
+    }
+
+    .single-output-box {
+      min-height: 100px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      font-size: 1.25rem;
+      font-weight: 600;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    /* =========================================
+       4B. AUDIO FILE DUB & DOWNLOAD MODE
+       ========================================= */
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px 14px;
+      text-align: center;
+      background: var(--bg-input);
+      cursor: pointer;
+      transition: border-color var(--transition), background-color var(--transition);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .drop-zone:hover,
+    .drop-zone.dragover {
+      border-color: var(--accent-a);
+      background: rgba(59, 130, 246, 0.08);
+    }
+
+    .drop-zone-icon {
+      font-size: 1.8rem;
+    }
+
+    .drop-zone-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .drop-zone-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .file-info {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--accent-b);
+      font-weight: 600;
+      padding: 6px 10px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      border-radius: var(--radius-md);
+    }
+
+    .audio-player {
+      width: 100%;
+      height: 40px;
+      border-radius: var(--radius-md);
+      outline: none;
+    }
+
+    .tip-box {
+      font-size: 0.8rem;
+      line-height: 1.45;
+      color: var(--text-muted);
+      background: rgba(59, 130, 246, 0.08);
+      border: 1px solid rgba(59, 130, 246, 0.25);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+    }
+
+    .tip-box strong {
+      color: var(--text-main);
+    }
+
+    .download-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .secondary-btn {
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      font-weight: 600;
+      padding: 11px 16px;
+      border-radius: var(--radius-pill);
+      font-size: 0.86rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .secondary-btn:hover {
+      background: #253455;
+    }
+
+    .success-btn {
+      background: var(--accent-b);
+      color: #fff;
+      font-weight: 700;
+      padding: 11px 18px;
+      border-radius: var(--radius-pill);
+      font-size: 0.88rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .success-btn:hover {
+      background: var(--accent-b-hover);
+    }
+
+    .success-btn.recording {
+      background: var(--danger);
+      animation: micPulse 1.35s infinite;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* =========================================
+       5. HISTORY DRAWER
+       ========================================= */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(2px);
+      z-index: 40;
+      display: none;
+    }
+
+    .drawer-backdrop.open {
+      display: block;
+    }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(92vw, 390px);
+      background: var(--bg-surface);
+      border-left: 1px solid var(--border);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.25s ease;
+      box-shadow: var(--shadow);
+    }
+
+    .drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .drawer-header h2 {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .history-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .history-item {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .history-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .history-src {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    .history-dst {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .history-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .text-btn {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent-a);
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(59, 130, 246, 0.1);
+    }
+
+    .text-btn.danger {
+      color: var(--danger);
+      background: rgba(239, 68, 68, 0.12);
+    }
+
+    /* =========================================
+       6. TOAST NOTIFICATION & ANIMATIONS
+       ========================================= */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1e293b;
+      color: #fff;
+      border: 1px solid var(--border);
+      padding: 10px 18px;
+      border-radius: var(--radius-pill);
+      font-size: 0.85rem;
+      font-weight: 600;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 100;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @keyframes micPulse {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65); }
+      70% { box-shadow: 0 0 0 14px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+
+    @keyframes fadePulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+
+    @media (max-width: 420px) {
+      .brand span { display: none; }
+      .mode-btn { padding: 6px 10px; font-size: 0.74rem; }
+      .mic-btn { min-width: 112px; padding: 10px 16px; font-size: 0.86rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <span>Interpreter</span>
+      </div>
+
+      <div class="mode-switch" role="tablist" aria-label="App Mode">
+        <button id="btnModeSplit" class="mode-btn active" role="tab" aria-selected="true" type="button">Split Chat</button>
+        <button id="btnModeSingle" class="mode-btn" role="tab" aria-selected="false" type="button">Single</button>
+        <button id="btnModeAudio" class="mode-btn" role="tab" aria-selected="false" type="button">Audio File</button>
+      </div>
+
+      <div class="top-actions">
+        <button id="btnAutoSpeak" class="icon-btn active" title="Auto-Speak: ON" aria-label="Toggle Auto-Speak" type="button">🔊</button>
+        <button id="btnOpenHistory" class="icon-btn" title="Translation History" aria-label="Open History" type="button">🕒</button>
+      </div>
+    </header>
+
+    <!-- =====================================
+         MODE 1: SPLIT-SCREEN CONVERSATION
+         ===================================== -->
+    <main id="viewSplit" class="mode-view active">
+      <div class="split-container">
+        <!-- Person A (Top Pane) -->
+        <section id="paneA" class="pane person-a">
+          <div class="pane-header">
+            <select id="langA" class="lang-select" aria-label="Person A Language"></select>
+            <span id="statusA" class="status-badge">Ready</span>
+          </div>
+
+          <div class="pane-output">
+            <div id="outputA" class="translated-text placeholder-text">Tap mic &amp; speak in Person A's language</div>
+            <div id="subA" class="original-subtext"></div>
+          </div>
+
+          <div class="pane-footer">
+            <button id="micA" class="mic-btn a" type="button">🎤 Speak A</button>
+            <div class="mini-actions">
+              <button id="speakA" class="icon-btn" title="Speak this text" aria-label="Speak Person A translation" type="button">▶️</button>
+              <button id="copyA" class="icon-btn" title="Copy text" aria-label="Copy Person A translation" type="button">📋</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Center Divider Controls -->
+        <div class="split-divider">
+          <button id="btnRotateTop" class="divider-chip" title="Rotate top screen 180° for face-to-face table use" type="button">
+            🔄 Rotate Top 180°
+          </button>
+          <button id="btnSwapSplit" class="divider-chip" title="Swap Person A and B languages" type="button">
+            ⇄ Swap
+          </button>
+        </div>
+
+        <!-- Person B (Bottom Pane) -->
+        <section id="paneB" class="pane person-b">
+          <div class="pane-header">
+            <select id="langB" class="lang-select" aria-label="Person B Language"></select>
+            <span id="statusB" class="status-badge">Ready</span>
+          </div>
+
+          <div class="pane-output">
+            <div id="outputB" class="translated-text placeholder-text">Tap mic &amp; speak in Person B's language</div>
+            <div id="subB" class="original-subtext"></div>
+          </div>
+
+          <div class="pane-footer">
+            <button id="micB" class="mic-btn b" type="button">🎤 Speak B</button>
+            <div class="mini-actions">
+              <button id="speakB" class="icon-btn" title="Speak this text" aria-label="Speak Person B translation" type="button">▶️</button>
+              <button id="copyB" class="icon-btn" title="Copy text" aria-label="Copy Person B translation" type="button">📋</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- =====================================
+         MODE 2: SINGLE TRANSLATOR
+         ===================================== -->
+    <main id="viewSingle" class="mode-view">
+      <div class="single-container">
+        <div class="lang-bar">
+          <select id="singleFrom" class="lang-select" aria-label="Source Language"></select>
+          <button id="btnSwapSingle" class="swap-btn" title="Swap Languages" aria-label="Swap Languages" type="button">⇄</button>
+          <select id="singleTo" class="lang-select" aria-label="Convert To Target Language"></select>
+        </div>
+
+        <div class="tip-box">
+          <strong>✨ Auto-Detect Active:</strong> Just pick your <strong>Convert To</strong> language on the right, then tap the Mic or type anything. The app will automatically detect the spoken/typed language and translate it.
+        </div>
+
+        <section class="card">
+          <div class="card-label">
+            <span>Input Text</span>
+            <span id="statusSingle" class="status-badge">Ready</span>
+          </div>
+          <textarea id="singleInput" class="text-input" placeholder="Type or tap the mic to speak..."></textarea>
+          <div class="card-actions">
+            <div style="display:flex; gap:8px;">
+              <button id="micSingle" class="mic-btn a" type="button">🎤 Speak</button>
+              <button id="btnClearSingle" class="icon-btn" title="Clear input" aria-label="Clear input" type="button">🗑️</button>
+            </div>
+            <button id="btnTranslateSingle" class="primary-btn" type="button">Translate →</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-label">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span>Translation</span>
+              <span id="detectedSingle" class="detected-badge hidden"></span>
+            </div>
+            <div class="mini-actions">
+              <button id="speakSingle" class="icon-btn" title="Play audio" aria-label="Play translated audio" type="button">▶️</button>
+              <button id="copySingle" class="icon-btn" title="Copy translation" aria-label="Copy translation" type="button">📋</button>
+            </div>
+          </div>
+          <div id="singleOutput" class="single-output-box placeholder-text">Translated text will appear here...</div>
+        </section>
+      </div>
+    </main>
+
+    <!-- =====================================
+         MODE 3: AUDIO FILE DUB & DOWNLOAD
+         ===================================== -->
+    <main id="viewAudio" class="mode-view">
+      <div class="single-container">
+        <!-- Language Pair -->
+        <div class="lang-bar">
+          <select id="audioFrom" class="lang-select" aria-label="Audio Source Language"></select>
+          <button id="btnSwapAudio" class="swap-btn" title="Swap Languages" aria-label="Swap Audio Languages" type="button">⇄</button>
+          <select id="audioTo" class="lang-select" aria-label="Audio Target Language"></select>
+        </div>
+
+        <!-- Step 1: Upload & Preview -->
+        <section class="card">
+          <div class="card-label">
+            <span>1. Upload Audio File</span>
+            <span id="statusAudio" class="status-badge">Ready</span>
+          </div>
+
+          <input id="audioFileInput" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm" class="hidden" />
+          <div id="audioDropZone" class="drop-zone" role="button" tabindex="0" aria-label="Upload audio file">
+            <div class="drop-zone-icon">🎵</div>
+            <div class="drop-zone-title">Tap to choose or drag &amp; drop audio</div>
+            <div class="drop-zone-sub">Supports MP3, WAV, M4A, OGG, WebM</div>
+          </div>
+
+          <div id="audioFileInfo" class="file-info hidden">
+            <span id="audioFileName">audio.mp3</span>
+            <button id="btnRemoveAudio" class="text-btn danger" type="button">Remove</button>
+          </div>
+
+          <audio id="audioPlayer" class="audio-player hidden" controls></audio>
+
+          <div class="tip-box">
+            <strong>Free Live Transcribe Tip:</strong> Keep your speaker volume audible near the mic when you tap <em>Play &amp; Live Transcribe</em>. The browser listens via Web Speech API and writes the transcript below. You can also paste or edit the transcript manually anytime.
+          </div>
+
+          <div class="card-actions">
+            <button id="btnPlayTranscribe" class="mic-btn a" type="button">▶️ Play &amp; Live Transcribe</button>
+            <button id="btnStopTranscribe" class="secondary-btn hidden" type="button">⏹ Stop</button>
+          </div>
+        </section>
+
+        <!-- Step 2: Editable Transcript -->
+        <section class="card">
+          <div class="card-label">
+            <span>2. Transcript (Editable)</span>
+            <button id="btnClearTranscript" class="text-btn danger" type="button">Clear</button>
+          </div>
+          <textarea id="audioTranscript" class="text-input" placeholder="Spoken words from the audio will appear here, or paste your text manually..."></textarea>
+          <div class="card-actions" style="justify-content:flex-end;">
+            <button id="btnTranslateAudio" class="primary-btn" type="button">Translate Transcript →</button>
+          </div>
+        </section>
+
+        <!-- Step 3: Translated Text & Download -->
+        <section class="card">
+          <div class="card-label">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span>3. Translated Text &amp; Download</span>
+              <span id="detectedAudio" class="detected-badge hidden"></span>
+            </div>
+            <div class="mini-actions">
+              <button id="btnPreviewAudioVoice" class="icon-btn" title="Preview translated voice" aria-label="Preview translated voice" type="button">▶️</button>
+              <button id="btnCopyAudioText" class="icon-btn" title="Copy translated text" aria-label="Copy translated text" type="button">📋</button>
+            </div>
+          </div>
+          <textarea id="audioTargetText" class="text-input" placeholder="Translated text will appear here. You can edit it before playing or downloading..."></textarea>
+
+          <div class="download-row">
+            <button id="btnDownloadAudioWebm" class="success-btn" type="button">⬇️ Download Translated Audio (WebM)</button>
+            <button id="btnDownloadAudioTxt" class="secondary-btn" type="button">📄 Download Translated Text (.txt)</button>
+          </div>
+
+          <div class="tip-box">
+            <strong>Audio Download Note:</strong> Browser <code>speechSynthesis</code> does not route directly into a file stream on all devices. Clicking <em>Download Translated Audio (WebM)</em> uses Chrome/Edge tab-audio capture (<code>getDisplayMedia</code> + <code>MediaRecorder</code>) — simply pick <strong>This Tab</strong> and enable <strong>Share tab audio</strong> when prompted. On mobile browsers, use <em>Preview Voice</em> and <em>Download Translated Text (.txt)</em>.
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- History Drawer -->
+    <div id="drawerBackdrop" class="drawer-backdrop"></div>
+    <aside id="historyDrawer" class="drawer" aria-label="Translation History">
+      <div class="drawer-header">
+        <h2>Translation History</h2>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button id="btnClearHistory" class="text-btn danger" type="button">Clear All</button>
+          <button id="btnCloseHistory" class="icon-btn" aria-label="Close History" type="button">✕</button>
+        </div>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </aside>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      /* =========================================
+         1. WORLD LANGUAGES (50 LANGUAGES)
+         ========================================= */
+      const LANGUAGES = [
+        { name: "Hindi", code: "hi-IN" },
+        { name: "English (India)", code: "en-IN" },
+        { name: "English (US)", code: "en-US" },
+        { name: "Bengali", code: "bn-IN" },
+        { name: "Tamil", code: "ta-IN" },
+        { name: "Telugu", code: "te-IN" },
+        { name: "Marathi", code: "mr-IN" },
+        { name: "Gujarati", code: "gu-IN" },
+        { name: "Kannada", code: "kn-IN" },
+        { name: "Malayalam", code: "ml-IN" },
+        { name: "Punjabi", code: "pa-IN" },
+        { name: "Urdu", code: "ur-PK" },
+        { name: "Spanish", code: "es-ES" },
+        { name: "French", code: "fr-FR" },
+        { name: "German", code: "de-DE" },
+        { name: "Japanese", code: "ja-JP" },
+        { name: "Chinese (Simplified)", code: "zh-CN" },
+        { name: "Korean", code: "ko-KR" },
+        { name: "Arabic", code: "ar-SA" },
+        { name: "Russian", code: "ru-RU" },
+        { name: "Portuguese (Brazil)", code: "pt-BR" },
+        { name: "Italian", code: "it-IT" },
+        { name: "Turkish", code: "tr-TR" },
+        { name: "Indonesian", code: "id-ID" },
+        { name: "Thai", code: "th-TH" },
+        { name: "Vietnamese", code: "vi-VN" },
+        { name: "Dutch", code: "nl-NL" },
+        { name: "Polish", code: "pl-PL" },
+        { name: "Ukrainian", code: "uk-UA" },
+        { name: "Persian", code: "fa-IR" },
+        { name: "Nepali", code: "ne-NP" },
+        { name: "Sinhala", code: "si-LK" },
+        { name: "Malay", code: "ms-MY" },
+        { name: "Swahili", code: "sw-KE" },
+        { name: "Greek", code: "el-GR" },
+        { name: "Swedish", code: "sv-SE" },
+        { name: "Hebrew", code: "he-IL" },
+        { name: "Filipino", code: "fil-PH" },
+        { name: "Romanian", code: "ro-RO" },
+        { name: "Czech", code: "cs-CZ" },
+        { name: "Hungarian", code: "hu-HU" },
+        { name: "Danish", code: "da-DK" },
+        { name: "Finnish", code: "fi-FI" },
+        { name: "Norwegian", code: "nb-NO" },
+        { name: "Bulgarian", code: "bg-BG" },
+        { name: "Croatian", code: "hr-HR" },
+        { name: "Slovak", code: "sk-SK" },
+        { name: "Catalan", code: "ca-ES" },
+        { name: "Serbian", code: "sr-RS" },
+        { name: "Burmese", code: "my-MM" }
+      ];
+
+      const AUTO_OPTION = { code: "auto", name: "✨ Auto Detect", speech: "en-IN" };
+      const SOURCE_LANGUAGES = [AUTO_OPTION, ...LANGUAGES];
+
+      /* =========================================
+         2. APP STATE & DOM REFERENCES
+         ========================================= */
+      const STORAGE_KEY = "world_interpreter_history_v1";
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+      let autoSpeak = true;
+      let isTopRotated = false;
+      let activeRecognition = null;
+      let activeMicTarget = null; // 'A' | 'B' | 'single'
+      let toastTimer = null;
+      let cachedVoices = [];
+
+      // Audio file state
+      let currentAudioUrl = null;
+      let fileRecognition = null;
+      let isTranscribingFile = false;
+      let isRecordingDub = false;
+
+      // Cache last spoken/translated text per pane
+      const state = {
+        A: { text: "", lang: "hi-IN" },
+        B: { text: "", lang: "en-US" },
+        single: { text: "", lang: "en-US" }
+      };
+
+      const el = {
+        // Header
+        btnModeSplit: document.getElementById("btnModeSplit"),
+        btnModeSingle: document.getElementById("btnModeSingle"),
+        btnModeAudio: document.getElementById("btnModeAudio"),
+        btnAutoSpeak: document.getElementById("btnAutoSpeak"),
+        btnOpenHistory: document.getElementById("btnOpenHistory"),
+        viewSplit: document.getElementById("viewSplit"),
+        viewSingle: document.getElementById("viewSingle"),
+        viewAudio: document.getElementById("viewAudio"),
+
+        // Split Mode
+        paneA: document.getElementById("paneA"),
+        paneB: document.getElementById("paneB"),
+        langA: document.getElementById("langA"),
+        langB: document.getElementById("langB"),
+        statusA: document.getElementById("statusA"),
+        statusB: document.getElementById("statusB"),
+        outputA: document.getElementById("outputA"),
+        outputB: document.getElementById("outputB"),
+        subA: document.getElementById("subA"),
+        subB: document.getElementById("subB"),
+        micA: document.getElementById("micA"),
+        micB: document.getElementById("micB"),
+        speakA: document.getElementById("speakA"),
+        speakB: document.getElementById("speakB"),
+        copyA: document.getElementById("copyA"),
+        copyB: document.getElementById("copyB"),
+        btnRotateTop: document.getElementById("btnRotateTop"),
+        btnSwapSplit: document.getElementById("btnSwapSplit"),
+
+        // Single Mode
+        singleFrom: document.getElementById("singleFrom"),
+        singleTo: document.getElementById("singleTo"),
+        btnSwapSingle: document.getElementById("btnSwapSingle"),
+        statusSingle: document.getElementById("statusSingle"),
+        singleInput: document.getElementById("singleInput"),
+        micSingle: document.getElementById("micSingle"),
+        btnClearSingle: document.getElementById("btnClearSingle"),
+        btnTranslateSingle: document.getElementById("btnTranslateSingle"),
+        singleOutput: document.getElementById("singleOutput"),
+        detectedSingle: document.getElementById("detectedSingle"),
+        speakSingle: document.getElementById("speakSingle"),
+        copySingle: document.getElementById("copySingle"),
+
+        // Audio File Mode
+        audioFrom: document.getElementById("audioFrom"),
+        audioTo: document.getElementById("audioTo"),
+        btnSwapAudio: document.getElementById("btnSwapAudio"),
+        statusAudio: document.getElementById("statusAudio"),
+        audioFileInput: document.getElementById("audioFileInput"),
+        audioDropZone: document.getElementById("audioDropZone"),
+        audioFileInfo: document.getElementById("audioFileInfo"),
+        audioFileName: document.getElementById("audioFileName"),
+        btnRemoveAudio: document.getElementById("btnRemoveAudio"),
+        audioPlayer: document.getElementById("audioPlayer"),
+        btnPlayTranscribe: document.getElementById("btnPlayTranscribe"),
+        btnStopTranscribe: document.getElementById("btnStopTranscribe"),
+        audioTranscript: document.getElementById("audioTranscript"),
+        btnClearTranscript: document.getElementById("btnClearTranscript"),
+        btnTranslateAudio: document.getElementById("btnTranslateAudio"),
+        audioTargetText: document.getElementById("audioTargetText"),
+        detectedAudio: document.getElementById("detectedAudio"),
+        btnPreviewAudioVoice: document.getElementById("btnPreviewAudioVoice"),
+        btnCopyAudioText: document.getElementById("btnCopyAudioText"),
+        btnDownloadAudioWebm: document.getElementById("btnDownloadAudioWebm"),
+        btnDownloadAudioTxt: document.getElementById("btnDownloadAudioTxt"),
+
+        // History Drawer
+        drawerBackdrop: document.getElementById("drawerBackdrop"),
+        historyDrawer: document.getElementById("historyDrawer"),
+        btnCloseHistory: document.getElementById("btnCloseHistory"),
+        btnClearHistory: document.getElementById("btnClearHistory"),
+        historyList: document.getElementById("historyList"),
+
+        // Toast
+        toast: document.getElementById("toast")
+      };
+
+      /* =========================================
+         3. HELPERS
+         ========================================= */
+      function baseLang(locale) {
+        if (!locale) return "en";
+        if (locale === "auto") return "auto";
+        if (locale === "zh-CN") return "zh-CN";
+        return locale.split("-")[0];
+      }
+
+      function getSpeechLang(code) {
+        if (!code || code === "auto") return AUTO_OPTION.speech;
+        return code;
+      }
+
+      function getLangName(code) {
+        if (!code) return "";
+        if (code === "auto") return AUTO_OPTION.name;
+        const exact = LANGUAGES.find(l => l.code.toLowerCase() === code.toLowerCase());
+        if (exact) return exact.name;
+        const base = baseLang(code).toLowerCase();
+        const byBase = LANGUAGES.find(l => baseLang(l.code).toLowerCase() === base);
+        return byBase ? byBase.name : code.toUpperCase();
+      }
+
+      function showDetectedBadge(badgeEl, detectedCode) {
+        if (!badgeEl) return;
+        if (!detectedCode || detectedCode === "auto") {
+          badgeEl.classList.add("hidden");
+          badgeEl.textContent = "";
+          return;
+        }
+        badgeEl.textContent = `Detected: ${getLangName(detectedCode)}`;
+        badgeEl.classList.remove("hidden");
+      }
+
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.classList.remove("show");
+        }, 2600);
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          showToast("Copied to clipboard!");
+        } catch (e) {
+          showToast("Copy failed");
+        }
+        document.body.removeChild(ta);
+      }
+
+      function copyText(text) {
+        if (!text) {
+          showToast("Nothing to copy yet");
+          return;
+        }
+        fallbackCopy(text);
+      }
+
+      function setStatus(target, text, type = "") {
+        const badge = target === "A" ? el.statusA : target === "B" ? el.statusB : el.statusSingle;
+        if (!badge) return;
+        badge.textContent = text;
+        badge.className = "status-badge" + (type ? ` ${type}` : "");
+      }
+
+      function populateDropdowns() {
+        const sourceOptionsHtml = SOURCE_LANGUAGES.map(l => `<option value="${l.code}">${l.name}</option>`).join("");
+        const targetOptionsHtml = LANGUAGES.map(l => `<option value="${l.code}">${l.name}</option>`).join("");
+
+        // Source-capable dropdowns include Auto Detect
+        [el.langA, el.langB, el.singleFrom, el.audioFrom].forEach(sel => {
+          if (sel) sel.innerHTML = sourceOptionsHtml;
+        });
+
+        // Target dropdowns contain the 50 world languages
+        [el.singleTo, el.audioTo].forEach(sel => {
+          if (sel) sel.innerHTML = targetOptionsHtml;
+        });
+
+        el.langA.value = "hi-IN";
+        el.langB.value = "en-US";
+        el.singleFrom.value = "auto";
+        el.singleTo.value = "en-US";
+        el.audioFrom.value = "auto";
+        el.audioTo.value = "en-US";
+      }
+
+      /* =========================================
+         4. FREE DUAL-API TRANSLATION ENGINE
+         ========================================= */
+      async function translateViaGoogleGtx(text, fromCode, toCode) {
+        const sl = fromCode === "auto" ? "auto" : baseLang(fromCode);
+        const tl = baseLang(toCode);
+        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(text)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("Google GTX HTTP " + res.status);
+        const data = await res.json();
+        if (Array.isArray(data) && Array.isArray(data[0])) {
+          const translated = data[0].map(part => part[0]).filter(Boolean).join("");
+          const detected = typeof data[2] === "string" && data[2] ? data[2] : sl;
+          return { text: translated, detected };
+        }
+        throw new Error("Unexpected Google GTX response");
+      }
+
+      async function translateViaMyMemory(text, fromCode, toCode) {
+        const sl = fromCode === "auto" ? "Autodetect" : baseLang(fromCode);
+        const tl = baseLang(toCode);
+        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(sl)}|${encodeURIComponent(tl)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("MyMemory HTTP " + res.status);
+        const data = await res.json();
+        if (data && data.responseData && data.responseData.translatedText) {
+          return { text: data.responseData.translatedText, detected: fromCode === "auto" ? null : sl };
+        }
+        throw new Error("Unexpected MyMemory response");
+      }
+
+      async function translateText(text, fromCode, toCode) {
+        const clean = text.trim();
+        if (!clean) return { text: "", detected: null };
+        if (fromCode !== "auto" && baseLang(fromCode) === baseLang(toCode)) {
+          return { text: clean, detected: fromCode };
+        }
+
+        try {
+          return await translateViaGoogleGtx(clean, fromCode, toCode);
+        } catch (err1) {
+          try {
+            return await translateViaMyMemory(clean, fromCode, toCode);
+          } catch (err2) {
+            throw new Error("Translation failed. Check your internet connection.");
+          }
+        }
+      }
+
+      /* =========================================
+         5. TEXT-TO-SPEECH (FREE WEB SPEECH SYNTHESIS)
+         ========================================= */
+      function loadVoices() {
+        if ("speechSynthesis" in window) {
+          cachedVoices = window.speechSynthesis.getVoices() || [];
+        }
+      }
+
+      if ("speechSynthesis" in window) {
+        loadVoices();
+        window.speechSynthesis.onvoiceschanged = loadVoices;
+      }
+
+      function speakText(text, locale) {
+        if (!text) {
+          showToast("Nothing to speak yet");
+          return;
+        }
+        if (!("speechSynthesis" in window)) {
+          showToast("Speech output is not supported in this browser");
+          return;
+        }
+        try {
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(text);
+          utterance.lang = locale || "en-US";
+          utterance.rate = 0.96;
+          if (cachedVoices.length === 0) loadVoices();
+          const base = baseLang(locale).toLowerCase();
+          const match = cachedVoices.find(v => v.lang.toLowerCase() === (locale || "").toLowerCase())
+            || cachedVoices.find(v => v.lang.toLowerCase().startsWith(base));
+          if (match) utterance.voice = match;
+          window.speechSynthesis.speak(utterance);
+        } catch (err) {
+          showToast("Could not play audio");
+        }
+      }
+
+      /* =========================================
+         6. HISTORY STORAGE & DRAWER
+         ========================================= */
+      function getHistory() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          return raw ? JSON.parse(raw) : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function saveHistory(src, dst, fromCode, toCode) {
+        try {
+          const items = getHistory();
+          items.unshift({
+            id: Date.now(),
+            src,
+            dst,
+            fromCode,
+            toCode,
+            time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          });
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, 50)));
+        } catch (e) {
+          // Ignore storage quota errors
+        }
+      }
+
+      function renderHistory() {
+        const items = getHistory();
+        if (items.length === 0) {
+          el.historyList.innerHTML = `<div class="placeholder-text" style="padding:24px 0;">No translations saved yet.</div>`;
+          return;
+        }
+        el.historyList.innerHTML = items.map(item => `
+          <div class="history-item">
+            <div class="history-meta">
+              <span>${getLangName(item.fromCode)} → ${getLangName(item.toCode)}</span>
+              <span>${item.time || ""}</span>
+            </div>
+            <div class="history-src">${escapeHtml(item.src)}</div>
+            <div class="history-dst">${escapeHtml(item.dst)}</div>
+            <div class="history-actions">
+              <button class="text-btn" data-action="speak" data-id="${item.id}" type="button">▶️ Play</button>
+              <button class="text-btn" data-action="copy" data-id="${item.id}" type="button">📋 Copy</button>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      function escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function openHistory() {
+        renderHistory();
+        el.drawerBackdrop.classList.add("open");
+        el.historyDrawer.classList.add("open");
+      }
+
+      function closeHistory() {
+        el.drawerBackdrop.classList.remove("open");
+        el.historyDrawer.classList.remove("open");
+      }
+
+      /* =========================================
+         7. SINGLE & SPLIT TRANSLATION RUNNERS
+         ========================================= */
+      async function runSingleTranslation() {
+        const text = el.singleInput.value.trim();
+        if (!text) {
+          showToast("Type or speak something first");
+          return;
+        }
+        const from = el.singleFrom.value;
+        const to = el.singleTo.value;
+
+        setStatus("single", "Translating...", "translating");
+        el.singleOutput.classList.remove("placeholder-text");
+        el.singleOutput.textContent = "Translating...";
+        showDetectedBadge(el.detectedSingle, null);
+
+        try {
+          const result = await translateText(text, from, to);
+          const translated = result.text;
+          const usedFrom = result.detected || from;
+          el.singleOutput.textContent = translated;
+          state.single = { text: translated, lang: to };
+          setStatus("single", "Done");
+          if (from === "auto" && result.detected) {
+            showDetectedBadge(el.detectedSingle, result.detected);
+          }
+          saveHistory(text, translated, usedFrom, to);
+          if (autoSpeak) speakText(translated, to);
+        } catch (err) {
+          el.singleOutput.textContent = "Translation failed. Please try again.";
+          setStatus("single", "Error");
+          showToast(err.message);
+        }
+      }
+
+      async function handleSplitTranslation(sourcePane, spokenText) {
+        const targetPane = sourcePane === "A" ? "B" : "A";
+        const fromLang = sourcePane === "A" ? el.langA.value : el.langB.value;
+        const toLangRaw = targetPane === "A" ? el.langA.value : el.langB.value;
+        const toLang = toLangRaw === "auto" ? "en-US" : toLangRaw;
+
+        const srcSub = sourcePane === "A" ? el.subA : el.subB;
+        const srcOut = sourcePane === "A" ? el.outputA : el.outputB;
+        const dstOut = targetPane === "A" ? el.outputA : el.outputB;
+        const dstSub = targetPane === "A" ? el.subA : el.subB;
+
+        srcOut.classList.remove("placeholder-text");
+        srcOut.textContent = spokenText;
+        srcSub.textContent = getLangName(fromLang);
+        state[sourcePane] = { text: spokenText, lang: getSpeechLang(fromLang) };
+
+        setStatus(targetPane, "Translating...", "translating");
+        try {
+          const result = await translateText(spokenText, fromLang, toLang);
+          const translated = result.text;
+          const usedFrom = result.detected || fromLang;
+          if (fromLang === "auto" && result.detected) {
+            srcSub.textContent = `Detected: ${getLangName(result.detected)}`;
+          }
+          dstOut.classList.remove("placeholder-text");
+          dstOut.textContent = translated;
+          dstSub.textContent = spokenText;
+          state[targetPane] = { text: translated, lang: toLang };
+          setStatus(targetPane, "Ready");
+          saveHistory(spokenText, translated, usedFrom, toLang);
+          if (autoSpeak) speakText(translated, toLang);
+        } catch (err) {
+          setStatus(targetPane, "Error");
+          showToast(err.message);
+        }
+      }
+
+      /* =========================================
+         8. MICROPHONE SPEECH RECOGNITION
+         ========================================= */
+      function stopListening() {
+        if (activeRecognition) {
+          try { activeRecognition.stop(); } catch (e) {}
+          activeRecognition = null;
+        }
+        el.micA.classList.remove("listening");
+        el.micB.classList.remove("listening");
+        el.micSingle.classList.remove("listening");
+        el.micA.textContent = "🎤 Speak A";
+        el.micB.textContent = "🎤 Speak B";
+        el.micSingle.textContent = "🎤 Speak";
+        if (activeMicTarget) {
+          setStatus(activeMicTarget, "Ready");
+          activeMicTarget = null;
+        }
+      }
+
+      function startListening(target) {
+        if (!SpeechRecognition) {
+          showToast("Voice input requires Chrome or Edge browser.");
+          return;
+        }
+        if (activeMicTarget === target) {
+          stopListening();
+          return;
+        }
+        stopListening();
+        stopFileTranscription();
+
+        const lang = target === "A"
+          ? el.langA.value
+          : target === "B"
+            ? el.langB.value
+            : el.singleFrom.value;
+
+        const recognition = new SpeechRecognition();
+        recognition.lang = getSpeechLang(lang);
+        recognition.continuous = false;
+        recognition.interimResults = true;
+
+        activeRecognition = recognition;
+        activeMicTarget = target;
+
+        const btn = target === "A" ? el.micA : target === "B" ? el.micB : el.micSingle;
+        btn.classList.add("listening");
+        btn.textContent = "🔴 Listening...";
+        setStatus(target, "Listening...", "listening");
+
+        let finalTranscript = "";
+
+        recognition.onresult = (event) => {
+          let interim = "";
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const transcript = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+              finalTranscript += transcript;
+            } else {
+              interim += transcript;
+            }
+          }
+          const liveText = (finalTranscript || interim).trim();
+          if (!liveText) return;
+
+          if (target === "single") {
+            el.singleInput.value = liveText;
+          } else {
+            const outEl = target === "A" ? el.outputA : el.outputB;
+            outEl.classList.remove("placeholder-text");
+            outEl.textContent = liveText;
+          }
+        };
+
+        recognition.onerror = (event) => {
+          showToast(event.error === "not-allowed" ? "Microphone permission denied." : "Mic error: " + event.error);
+          stopListening();
+        };
+
+        recognition.onend = () => {
+          const captured = finalTranscript.trim();
+          const completedTarget = activeMicTarget;
+          stopListening();
+          if (!captured || !completedTarget) return;
+
+          if (completedTarget === "single") {
+            el.singleInput.value = captured;
+            runSingleTranslation();
+          } else {
+            handleSplitTranslation(completedTarget, captured);
+          }
+        };
+
+        try {
+          recognition.start();
+        } catch (err) {
+          stopListening();
+          showToast("Could not start microphone.");
+        }
+      }
+
+      /* =========================================
+         9. AUDIO FILE DUB & DOWNLOAD WORKFLOW
+         ========================================= */
+      function setAudioStatus(text, type = "") {
+        el.statusAudio.textContent = text;
+        el.statusAudio.className = "status-badge" + (type ? ` ${type}` : "");
+      }
+
+      function handleAudioFile(file) {
+        if (!file) return;
+        if (currentAudioUrl) {
+          URL.revokeObjectURL(currentAudioUrl);
+        }
+        currentAudioUrl = URL.createObjectURL(file);
+        el.audioPlayer.src = currentAudioUrl;
+        el.audioPlayer.classList.remove("hidden");
+        el.audioFileName.textContent = `${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`;
+        el.audioFileInfo.classList.remove("hidden");
+        setAudioStatus("File Ready");
+        showToast("Audio file loaded!");
+      }
+
+      function clearAudioFile() {
+        stopFileTranscription();
+        el.audioPlayer.pause();
+        el.audioPlayer.removeAttribute("src");
+        el.audioPlayer.classList.add("hidden");
+        el.audioFileInfo.classList.add("hidden");
+        el.audioFileInput.value = "";
+        if (currentAudioUrl) {
+          URL.revokeObjectURL(currentAudioUrl);
+          currentAudioUrl = null;
+        }
+        setAudioStatus("Ready");
+      }
+
+      function stopFileTranscription() {
+        isTranscribingFile = false;
+        if (fileRecognition) {
+          try { fileRecognition.stop(); } catch (e) {}
+          fileRecognition = null;
+        }
+        el.btnPlayTranscribe.classList.remove("listening");
+        el.btnPlayTranscribe.textContent = "▶️ Play & Live Transcribe";
+        el.btnStopTranscribe.classList.add("hidden");
+        if (!el.audioPlayer.paused) {
+          el.audioPlayer.pause();
+        }
+        setAudioStatus("Ready");
+      }
+
+      function startFileTranscription() {
+        if (!currentAudioUrl) {
+          showToast("Please upload an audio file first");
+          return;
+        }
+        if (!SpeechRecognition) {
+          showToast("Live transcription requires Chrome/Edge. You can paste the transcript manually.");
+          return;
+        }
+
+        stopListening();
+        stopFileTranscription();
+
+        const recognition = new SpeechRecognition();
+        recognition.lang = getSpeechLang(el.audioFrom.value);
+        recognition.continuous = true;
+        recognition.interimResults = true;
+
+        let committedText = el.audioTranscript.value.trim();
+        if (committedText) committedText += " ";
+
+        fileRecognition = recognition;
+        isTranscribingFile = true;
+
+        el.btnPlayTranscribe.classList.add("listening");
+        el.btnPlayTranscribe.textContent = "🔴 Transcribing...";
+        el.btnStopTranscribe.classList.remove("hidden");
+        setAudioStatus("Listening...", "listening");
+
+        recognition.onresult = (event) => {
+          let interim = "";
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const piece = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+              committedText += piece.trim() + " ";
+            } else {
+              interim += piece;
+            }
+          }
+          el.audioTranscript.value = (committedText + interim).trim();
+        };
+
+        recognition.onerror = (event) => {
+          if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+            stopFileTranscription();
+            showToast("Microphone permission denied.");
+          }
+        };
+
+        recognition.onend = () => {
+          if (isTranscribingFile && !el.audioPlayer.paused && !el.audioPlayer.ended) {
+            try { recognition.start(); } catch (e) {}
+          } else if (isTranscribingFile) {
+            stopFileTranscription();
+            showToast("Transcription complete! Review & translate.");
+          }
+        };
+
+        try {
+          recognition.start();
+          el.audioPlayer.currentTime = 0;
+          el.audioPlayer.play().catch(() => {
+            showToast("Tap play on the audio player to start audio.");
+          });
+        } catch (e) {
+          stopFileTranscription();
+          showToast("Could not start live transcription.");
+        }
+      }
+
+      async function translateAudioTranscript() {
+        const text = el.audioTranscript.value.trim();
+        if (!text) {
+          showToast("Transcript is empty. Transcribe or paste text first.");
+          return;
+        }
+        const from = el.audioFrom.value;
+        const to = el.audioTo.value;
+
+        setAudioStatus("Translating...", "translating");
+        showDetectedBadge(el.detectedAudio, null);
+        try {
+          const result = await translateText(text, from, to);
+          const translated = result.text;
+          const usedFrom = result.detected || from;
+          el.audioTargetText.value = translated;
+          setAudioStatus("Translated");
+          if (from === "auto" && result.detected) {
+            showDetectedBadge(el.detectedAudio, result.detected);
+          }
+          saveHistory(text, translated, usedFrom, to);
+          if (autoSpeak) speakText(translated, to);
+          showToast("Translation ready!");
+        } catch (err) {
+          setAudioStatus("Error");
+          showToast(err.message);
+        }
+      }
+
+      function downloadTextFile() {
+        const text = el.audioTargetText.value.trim();
+        if (!text) {
+          showToast("No translated text to download");
+          return;
+        }
+        const langSlug = baseLang(el.audioTo.value);
+        const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `translated-${langSlug}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("Downloaded translated text (.txt)");
+      }
+
+      async function downloadTranslatedAudioWebm() {
+        if (isRecordingDub) return;
+        const text = el.audioTargetText.value.trim();
+        if (!text) {
+          showToast("Translate text first before downloading audio");
+          return;
+        }
+        if (!("speechSynthesis" in window)) {
+          showToast("Speech synthesis not supported in this browser");
+          return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || typeof MediaRecorder === "undefined") {
+          showToast("Direct WebM audio capture is not supported on this device. Use Download Text (.txt) instead.");
+          return;
+        }
+
+        let stream = null;
+        try {
+          showToast("Select 'This Tab' & enable 'Share tab audio' to record the voice.");
+          stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+        } catch (err) {
+          showToast("Audio capture cancelled.");
+          return;
+        }
+
+        const audioTracks = stream.getAudioTracks();
+        if (!audioTracks || audioTracks.length === 0) {
+          stream.getTracks().forEach(t => t.stop());
+          showToast("No tab audio shared. Please enable 'Share tab audio' and try again.");
+          return;
+        }
+
+        const audioStream = new MediaStream(audioTracks);
+        const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+          ? "audio/webm;codecs=opus"
+          : "audio/webm";
+        const recorder = new MediaRecorder(audioStream, { mimeType });
+        const chunks = [];
+
+        isRecordingDub = true;
+        el.btnDownloadAudioWebm.classList.add("recording");
+        el.btnDownloadAudioWebm.textContent = "⏺ Recording Voice...";
+        setAudioStatus("Recording...", "listening");
+
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+
+        recorder.onstop = () => {
+          stream.getTracks().forEach(t => t.stop());
+          isRecordingDub = false;
+          el.btnDownloadAudioWebm.classList.remove("recording");
+          el.btnDownloadAudioWebm.textContent = "⬇️ Download Translated Audio (WebM)";
+          setAudioStatus("Ready");
+
+          if (chunks.length === 0) {
+            showToast("Recording was empty. Try again.");
+            return;
+          }
+          const blob = new Blob(chunks, { type: "audio/webm" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `translated-audio-${baseLang(el.audioTo.value)}.webm`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast("Translated audio downloaded (.webm)!");
+        };
+
+        recorder.start();
+        window.speechSynthesis.cancel();
+
+        const utterance = new SpeechSynthesisUtterance(text);
+        const locale = el.audioTo.value;
+        utterance.lang = locale;
+        utterance.rate = 0.96;
+        if (cachedVoices.length === 0) loadVoices();
+        const base = baseLang(locale).toLowerCase();
+        const match = cachedVoices.find(v => v.lang.toLowerCase() === locale.toLowerCase())
+          || cachedVoices.find(v => v.lang.toLowerCase().startsWith(base));
+        if (match) utterance.voice = match;
+
+        utterance.onend = () => {
+          setTimeout(() => {
+            if (recorder.state !== "inactive") recorder.stop();
+          }, 350);
+        };
+        utterance.onerror = () => {
+          if (recorder.state !== "inactive") recorder.stop();
+          showToast("Voice synthesis error during recording.");
+        };
+
+        window.speechSynthesis.speak(utterance);
+      }
+
+      /* =========================================
+         10. EVENT LISTENERS & INITIALIZATION
+         ========================================= */
+      function switchMode(mode) {
+        stopListening();
+        stopFileTranscription();
+
+        el.btnModeSplit.classList.toggle("active", mode === "split");
+        el.btnModeSingle.classList.toggle("active", mode === "single");
+        el.btnModeAudio.classList.toggle("active", mode === "audio");
+
+        el.btnModeSplit.setAttribute("aria-selected", String(mode === "split"));
+        el.btnModeSingle.setAttribute("aria-selected", String(mode === "single"));
+        el.btnModeAudio.setAttribute("aria-selected", String(mode === "audio"));
+
+        el.viewSplit.classList.toggle("active", mode === "split");
+        el.viewSingle.classList.toggle("active", mode === "single");
+        el.viewAudio.classList.toggle("active", mode === "audio");
+      }
+
+      el.btnModeSplit.addEventListener("click", () => switchMode("split"));
+      el.btnModeSingle.addEventListener("click", () => switchMode("single"));
+      el.btnModeAudio.addEventListener("click", () => switchMode("audio"));
+
+      el.btnAutoSpeak.addEventListener("click", () => {
+        autoSpeak = !autoSpeak;
+        el.btnAutoSpeak.classList.toggle("active", autoSpeak);
+        el.btnAutoSpeak.textContent = autoSpeak ? "🔊" : "🔇";
+        el.btnAutoSpeak.title = `Auto-Speak: ${autoSpeak ? "ON" : "OFF"}`;
+        showToast(`Auto-Speak ${autoSpeak ? "ON" : "OFF"}`);
+      });
+
+      // Split Mode Controls
+      el.micA.addEventListener("click", () => startListening("A"));
+      el.micB.addEventListener("click", () => startListening("B"));
+      el.speakA.addEventListener("click", () => speakText(state.A.text, state.A.lang || el.langA.value));
+      el.speakB.addEventListener("click", () => speakText(state.B.text, state.B.lang || el.langB.value));
+      el.copyA.addEventListener("click", () => copyText(state.A.text));
+      el.copyB.addEventListener("click", () => copyText(state.B.text));
+
+      el.btnRotateTop.addEventListener("click", () => {
+        isTopRotated = !isTopRotated;
+        el.paneA.classList.toggle("rotated", isTopRotated);
+        el.btnRotateTop.classList.toggle("active", isTopRotated);
+      });
+
+      el.btnSwapSplit.addEventListener("click", () => {
+        const tmp = el.langA.value;
+        el.langA.value = el.langB.value;
+        el.langB.value = tmp;
+        showToast("Languages swapped");
+      });
+
+      // Single Mode Controls
+      el.btnSwapSingle.addEventListener("click", () => {
+        if (el.singleFrom.value === "auto") {
+          showToast("Pick a specific source language to swap");
+          return;
+        }
+        const tmp = el.singleFrom.value;
+        el.singleFrom.value = el.singleTo.value;
+        el.singleTo.value = tmp;
+        showToast("Languages swapped");
+      });
+
+      el.micSingle.addEventListener("click", () => startListening("single"));
+      el.btnTranslateSingle.addEventListener("click", runSingleTranslation);
+      el.singleInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          runSingleTranslation();
+        }
+      });
+      el.btnClearSingle.addEventListener("click", () => {
+        el.singleInput.value = "";
+        el.singleOutput.textContent = "Translated text will appear here...";
+        el.singleOutput.classList.add("placeholder-text");
+        showDetectedBadge(el.detectedSingle, null);
+        state.single.text = "";
+      });
+      el.speakSingle.addEventListener("click", () => speakText(state.single.text, state.single.lang || el.singleTo.value));
+      el.copySingle.addEventListener("click", () => copyText(state.single.text));
+
+      // Audio File Mode Controls
+      el.btnSwapAudio.addEventListener("click", () => {
+        if (el.audioFrom.value === "auto") {
+          showToast("Pick a specific source language to swap");
+          return;
+        }
+        const tmp = el.audioFrom.value;
+        el.audioFrom.value = el.audioTo.value;
+        el.audioTo.value = tmp;
+        showToast("Languages swapped");
+      });
+
+      el.audioDropZone.addEventListener("click", () => el.audioFileInput.click());
+      el.audioDropZone.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          el.audioFileInput.click();
+        }
+      });
+      el.audioDropZone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        el.audioDropZone.classList.add("dragover");
+      });
+      el.audioDropZone.addEventListener("dragleave", () => {
+        el.audioDropZone.classList.remove("dragover");
+      });
+      el.audioDropZone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        el.audioDropZone.classList.remove("dragover");
+        const file = e.dataTransfer.files && e.dataTransfer.files[0];
+        handleAudioFile(file);
+      });
+      el.audioFileInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        handleAudioFile(file);
+      });
+      el.btnRemoveAudio.addEventListener("click", clearAudioFile);
+      el.audioPlayer.addEventListener("ended", () => {
+        if (isTranscribingFile) {
+          stopFileTranscription();
+          showToast("Audio ended. Review & translate transcript!");
+        }
+      });
+
+      el.btnPlayTranscribe.addEventListener("click", startFileTranscription);
+      el.btnStopTranscribe.addEventListener("click", stopFileTranscription);
+      el.btnClearTranscript.addEventListener("click", () => {
+        el.audioTranscript.value = "";
+        showDetectedBadge(el.detectedAudio, null);
+      });
+      el.btnTranslateAudio.addEventListener("click", translateAudioTranscript);
+      el.btnPreviewAudioVoice.addEventListener("click", () => {
+        const txt = el.audioTargetText.value.trim();
+        if (!txt) {
+          showToast("Nothing to play yet");
+          return;
+        }
+        speakText(txt, el.audioTo.value);
+      });
+      el.btnCopyAudioText.addEventListener("click", () => copyText(el.audioTargetText.value.trim()));
+      el.btnDownloadAudioWebm.addEventListener("click", downloadTranslatedAudioWebm);
+      el.btnDownloadAudioTxt.addEventListener("click", downloadTextFile);
+
+      // History Drawer Controls
+      el.btnOpenHistory.addEventListener("click", openHistory);
+      el.btnCloseHistory.addEventListener("click", closeHistory);
+      el.drawerBackdrop.addEventListener("click", closeHistory);
+      el.btnClearHistory.addEventListener("click", () => {
+        localStorage.removeItem(STORAGE_KEY);
+        renderHistory();
+        showToast("History cleared");
+      });
+      el.historyList.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-action]");
+        if (!btn) return;
+        const id = Number(btn.dataset.id);
+        const item = getHistory().find(i => i.id === id);
+        if (!item) return;
+        if (btn.dataset.action === "speak") speakText(item.dst, item.toCode);
+        if (btn.dataset.action === "copy") copyText(item.dst);
+      });
+
+      // Populate all 50 world language dropdowns immediately
+      populateDropdowns();
+    });
+  </script>
+</body>
+</html>
